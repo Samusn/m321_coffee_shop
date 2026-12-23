@@ -31,3 +31,6 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Agent Pipeline ###
+.agent/aufgabe.md
