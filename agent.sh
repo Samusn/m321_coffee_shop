@@ -321,21 +321,12 @@ AUFGABE_EOF
 }
 
 # ---------------------------------------------------------------------------
-# start <issue-nr> ["extra-prompt"] [--kurz]
+# start <issue-nr> <extra-prompt> <short>
 # ---------------------------------------------------------------------------
 cmd_start() {
-  local nr="$1"; shift
-  local zusatz_prompt=""
-  local kurz=false
-
-  while [ $# -gt 0 ]; do
-    case "$1" in
-      --kurz) kurz=true ;;
-      --dry-run) ;;
-      *) zusatz_prompt="$1" ;;
-    esac
-    shift
-  done
+  local nr="$1"
+  local zusatz_prompt="$2"
+  local kurz="$3"
 
   local run_dir="$RUNS_DIR/issue-$nr"
   mkdir -p "$run_dir"
@@ -472,7 +463,7 @@ Plan feedback: ${feedback}"
   # 5. Short variant?
   if $kurz; then
     info "Short variant: implement changes manually, then run:"
-    info "  ./agent.sh abschluss $nr --kurz"
+    info "  ./agent.sh --commit --short"
     echo "kurz" > "$run_dir/status"
     return 0
   fi
@@ -610,26 +601,17 @@ ${fix_feedback}"
   fi
 
   info "Done. Template and tests are committed. Next steps:"
-  info "  ./agent.sh hilfe $nr           – get help with implementation"
-  info "  ./agent.sh abschluss $nr       – finalize (tests, counter-check, commit)"
+  info "  ./agent.sh --help              – get help with implementation"
+  info "  ./agent.sh --commit            – finalize (tests, counter-check, commit)"
 }
 
 # ---------------------------------------------------------------------------
-# hilfe <issue-nr> ["question"] [--schreiben]
+# help <issue-nr> <extra-prompt> <write>
 # ---------------------------------------------------------------------------
-cmd_hilfe() {
-  local nr="$1"; shift
-  local frage=""
-  local schreiben=false
-
-  while [ $# -gt 0 ]; do
-    case "$1" in
-      --schreiben) schreiben=true ;;
-      --dry-run) ;;
-      *) frage="$1" ;;
-    esac
-    shift
-  done
+cmd_help() {
+  local nr="$1"
+  local frage="$2"
+  local schreiben="$3"
 
   local run_dir="$RUNS_DIR/issue-$nr"
 
@@ -668,20 +650,11 @@ cmd_hilfe() {
 }
 
 # ---------------------------------------------------------------------------
-# abschluss <issue-nr> [--kurz]
+# commit <issue-nr> <short>
 # ---------------------------------------------------------------------------
-cmd_abschluss() {
-  local nr="$1"; shift
-  local kurz=false
-
-  while [ $# -gt 0 ]; do
-    case "$1" in
-      --kurz) kurz=true ;;
-      --dry-run) ;;
-      *) ;;
-    esac
-    shift
-  done
+cmd_commit() {
+  local nr="$1"
+  local kurz="$2"
 
   local run_dir="$RUNS_DIR/issue-$nr"
   local modul=""
@@ -807,7 +780,7 @@ $grund"
   echo "abschluss-ok" >> "$run_dir/status"
 
   info "Done! Now push and open a pull request, then run:"
-  info "  ./agent.sh status $nr"
+  info "  ./agent.sh --status"
 }
 
 # ---------------------------------------------------------------------------
@@ -876,49 +849,62 @@ cmd_status() {
 # ===========================================================================
 usage() {
   cat << 'EOF'
-Usage: ./agent.sh <command> [options]
+Usage: ./agent.sh [options]
 
-Commands:
-  init                                Check prerequisites, create files
-  start <nr> ["extra"] [--kurz]       Work on issue (clarify, plan, template, tests)
-  hilfe <nr> ["question"] [--schreiben]  Interactive AI help
-  abschluss <nr> [--kurz]            Finalize (tests, counter-check, commit)
-  status <nr>                         Set commit statuses (after push)
+Modes:
+  (default)                Start pipeline (clarify, plan, template, tests)
+  --help                   Interactive AI help
+  --help --write           AI help with write access to src/main/
+  --commit                 Finalize (tests, counter-check, commit)
+  --status                 Set commit statuses (after push)
+  init                     Check prerequisites, create files
 
-Options (at the end):
-  --dry-run                           Dry run (no AI, no commit, no gh)
+Options:
+  --short                  Short variant (docs/infra, no template/tests)
+  --dry-run                Dry run (no AI, no commit, no gh)
 EOF
 }
 
-# Extract --dry-run from arguments
-args=()
-for arg in "$@"; do
-  if [ "$arg" = "--dry-run" ]; then
-    DRY_RUN=true
-  else
-    args=("${args[@]+"${args[@]}"}" "$arg")
-  fi
-done
-set -- "${args[@]+"${args[@]}"}"
+# Parse flags
+MODE="start"
+FLAG_SHORT=false
+FLAG_WRITE=false
 
-if [ $# -lt 1 ]; then
-  usage
-  exit 1
+for arg in "$@"; do
+  case "$arg" in
+    --dry-run) DRY_RUN=true ;;
+    --short)   FLAG_SHORT=true ;;
+    --write)   FLAG_WRITE=true ;;
+    --help)    MODE="help" ;;
+    --commit)  MODE="commit" ;;
+    --status)  MODE="status" ;;
+    init)      MODE="init" ;;
+    *)         err "Unknown option: $arg"; usage; exit 1 ;;
+  esac
+done
+
+# init needs no issue number
+if [ "$MODE" = "init" ]; then
+  cmd_init
+  exit 0
 fi
 
-command="$1"; shift
+# Prompt for issue number and extra context
+local_nr=""
+prompt_input "Issue number" local_nr
+if [ -z "$local_nr" ]; then
+  die "Issue number is required."
+fi
 
-case "$command" in
-  init)      cmd_init "$@" ;;
-  start)     [ $# -ge 1 ] || die "Usage: ./agent.sh start <issue-nr> [\"extra\"] [--kurz]"
-             cmd_start "$@" ;;
-  hilfe)     [ $# -ge 1 ] || die "Usage: ./agent.sh hilfe <issue-nr> [\"question\"] [--schreiben]"
-             cmd_hilfe "$@" ;;
-  abschluss) [ $# -ge 1 ] || die "Usage: ./agent.sh abschluss <issue-nr> [--kurz]"
-             cmd_abschluss "$@" ;;
-  status)    [ $# -ge 1 ] || die "Usage: ./agent.sh status <issue-nr>"
-             cmd_status "$@" ;;
-  *)         err "Unknown command: $command"
-             usage
-             exit 1 ;;
+local_extra=""
+if [ "$MODE" = "start" ] || [ "$MODE" = "help" ]; then
+  prompt_input "Extra prompt (optional, Enter to skip)" local_extra ""
+fi
+
+# Route to correct function
+case "$MODE" in
+  start)  cmd_start "$local_nr" "$local_extra" "$FLAG_SHORT" ;;
+  help)   cmd_help "$local_nr" "$local_extra" "$FLAG_WRITE" ;;
+  commit) cmd_commit "$local_nr" "$FLAG_SHORT" ;;
+  status) cmd_status "$local_nr" ;;
 esac
