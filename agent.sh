@@ -498,9 +498,11 @@ Pruefe die aktuellen Aenderungen im Projekt:
   if ! $DRY_RUN; then
     printf '\n%bChanged files:%b\n' "$BOLD" "$NC"
     git diff --stat
+    printf '\n%bFull diff:%b\n' "$BOLD" "$NC"
+    git diff
     printf "\n"
   else
-    info "[DRY-RUN] git diff --stat"
+    info "[DRY-RUN] git diff"
   fi
 
   while ! confirm "Template and assertions reviewed and OK?"; do
@@ -520,6 +522,8 @@ ${fix_feedback}"
     if ! $DRY_RUN; then
       printf '\n%bChanged files:%b\n' "$BOLD" "$NC"
       git diff --stat
+      printf '\n%bFull diff:%b\n' "$BOLD" "$NC"
+      git diff
       printf "\n"
     fi
   done
