@@ -443,7 +443,7 @@ Plan feedback: ${feedback}"
     fi
   else
     case "$current_branch" in
-      feature/*|docs/*|fix/*|refactor/*)
+      feature/*|docs/*|fix/*)
         info "Already on branch $current_branch"
         ;;
       *)
