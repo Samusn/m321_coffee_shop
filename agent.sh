@@ -147,7 +147,7 @@ run_claude() {
     *)
       allowed_tools="Read,Grep,Glob" ;;
   esac
-  claude -p --agent "$agent_name" --allowedTools "$allowed_tools" "$prompt"
+  claude -p --agent "$agent_name" --allowedTools "$allowed_tools" -- "$prompt"
 }
 
 # ---------------------------------------------------------------------------
@@ -230,11 +230,12 @@ load_context() {
 # ---------------------------------------------------------------------------
 compute_test_sha() {
   local run_dir="$1"
+  local prefix="${2:-}"
   if [ -z "$SHA_CMD" ]; then
     warn "No SHA command available, skipping checksum."
     return 0
   fi
-  git diff --name-only HEAD -- 'src/test/' 2>/dev/null | sort | while read -r f; do
+  git diff --name-only HEAD -- "${prefix}src/test/" 2>/dev/null | sort | while read -r f; do
     if [ -f "$f" ]; then
       $SHA_CMD "$f"
     fi
@@ -242,7 +243,7 @@ compute_test_sha() {
 
   # If no changes via diff, check last commit
   if [ ! -s "$run_dir/tests.sha" ]; then
-    git diff --name-only HEAD~1 HEAD -- 'src/test/' 2>/dev/null | sort | while read -r f; do
+    git diff --name-only HEAD~1 HEAD -- "${prefix}src/test/" 2>/dev/null | sort | while read -r f; do
       if [ -f "$f" ]; then
         $SHA_CMD "$f"
       fi
@@ -570,12 +571,25 @@ ${fix_feedback}"
   echo "$modul" > "$run_dir/modul"
 
   local scope="${modul:-app}"
+  local src_prefix=""
+  if [ -n "$modul" ]; then
+    src_prefix="$modul/"
+  fi
   if $DRY_RUN; then
-    info "[DRY-RUN] git add src/main/ && git commit"
+    info "[DRY-RUN] git add template files && git commit"
   else
-    git add src/main/
-    git commit -m "chore($scope): add template with TODOs #$nr"
-    info "Template committed."
+    local f
+    for f in "${src_prefix}src/main/" "${src_prefix}pom.xml" pom.xml; do
+      if [ -e "$f" ]; then
+        git add "$f"
+      fi
+    done
+    if git diff --cached --quiet; then
+      warn "No template files to commit."
+    else
+      git commit -m "chore($scope): add template with TODOs #$nr"
+      info "Template committed."
+    fi
   fi
 
   # 11. Check 2: tests must be red (assertion failures)
@@ -583,7 +597,9 @@ ${fix_feedback}"
   if $DRY_RUN; then
     info "[DRY-RUN] ./mvnw test and check result"
   else
-    git add src/test/
+    if [ -d "${src_prefix}src/test/" ]; then
+      git add "${src_prefix}src/test/"
+    fi
     local test_exit=0
     local test_log
     test_log="$(run_mvn_tests "$modul" 2>&1)" || test_exit=$?
@@ -621,18 +637,24 @@ ${fix_feedback}"
   if $DRY_RUN; then
     info "[DRY-RUN] compute checksums -> $run_dir/tests.sha"
   else
-    compute_test_sha "$run_dir"
+    compute_test_sha "$run_dir" "$src_prefix"
     info "Checksums saved."
   fi
 
   # 13. Commit tests
   step "12/12 Committing tests"
   if $DRY_RUN; then
-    info "[DRY-RUN] git add src/test/ && git commit"
+    info "[DRY-RUN] git add ${src_prefix}src/test/ && git commit"
   else
-    git add src/test/
-    git commit -m "test($scope): add unit tests (red) #$nr"
-    info "Tests committed."
+    if [ -d "${src_prefix}src/test/" ]; then
+      git add "${src_prefix}src/test/"
+    fi
+    if git diff --cached --quiet; then
+      warn "No test files to commit."
+    else
+      git commit -m "test($scope): add unit tests (red) #$nr"
+      info "Tests committed."
+    fi
   fi
 
   info "Done. Template and tests are committed. Next steps:"
@@ -695,6 +717,10 @@ cmd_commit() {
   local modul=""
   if [ -f "$run_dir/modul" ]; then
     modul="$(cat "$run_dir/modul")"
+  fi
+  local src_prefix=""
+  if [ -n "$modul" ]; then
+    src_prefix="$modul/"
   fi
 
   # 1. Tests must be green
@@ -787,7 +813,7 @@ cmd_commit() {
     if ! git diff --quiet 2>/dev/null || ! git diff --cached --quiet 2>/dev/null; then
       has_changes=true
     fi
-    if [ "$(git status --porcelain -- src/ 2>/dev/null | wc -l | tr -d ' ')" -gt 0 ]; then
+    if [ "$(git status --porcelain -- "${src_prefix}src/" 2>/dev/null | wc -l | tr -d ' ')" -gt 0 ]; then
       has_changes=true
     fi
 
@@ -804,7 +830,7 @@ cmd_commit() {
 $grund"
       fi
 
-      git add src/
+      git add "${src_prefix}src/" "${src_prefix}pom.xml" pom.xml 2>/dev/null || true
       git commit -m "$commit_msg"
       info "Committed."
     else
