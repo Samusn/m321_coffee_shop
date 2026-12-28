@@ -138,7 +138,16 @@ run_claude() {
     return 0
   fi
 
-  claude -p --agent "$agent_name" "$prompt"
+  local allowed_tools
+  case "$agent_name" in
+    scaffolder|test-writer|helper-write)
+      allowed_tools="Write,Edit,Read,Grep,Glob" ;;
+    helper)
+      allowed_tools="Read,Grep,Glob,Bash" ;;
+    *)
+      allowed_tools="Read,Grep,Glob" ;;
+  esac
+  claude -p --agent "$agent_name" --allowedTools "$allowed_tools" "$prompt"
 }
 
 # ---------------------------------------------------------------------------
