@@ -17,6 +17,7 @@
 
     <modules>
         <module>eureka-server</module>
+        <module>cart-service</module>
     </modules>
 
     <properties>
