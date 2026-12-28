@@ -60,8 +60,6 @@ Bei Widerspruch: anhalten und nachfragen.
   nennen.
 - Kein Java-Code, keine Methodenaufrufe mit Parametern, keine Stream- oder
   Schleifen-Syntax.
-- Jede Methode nennt im Javadoc das Akzeptanzkriterium und die zugehoerigen
-  Tests.
 - Grenzfaelle bekommen einen eigenen TODO.
 - Genannte Namen muessen im Template existieren.
 

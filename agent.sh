@@ -138,7 +138,16 @@ run_claude() {
     return 0
   fi
 
-  claude -p --agent "$agent_name" "$prompt"
+  local allowed_tools
+  case "$agent_name" in
+    scaffolder|test-writer|helper-write)
+      allowed_tools="Write,Edit,Read,Grep,Glob" ;;
+    helper)
+      allowed_tools="Read,Grep,Glob,Bash" ;;
+    *)
+      allowed_tools="Read,Grep,Glob" ;;
+  esac
+  claude -p --agent "$agent_name" --allowedTools "$allowed_tools" -- "$prompt"
 }
 
 # ---------------------------------------------------------------------------
@@ -221,11 +230,12 @@ load_context() {
 # ---------------------------------------------------------------------------
 compute_test_sha() {
   local run_dir="$1"
+  local prefix="${2:-}"
   if [ -z "$SHA_CMD" ]; then
     warn "No SHA command available, skipping checksum."
     return 0
   fi
-  git diff --name-only HEAD -- 'src/test/' 2>/dev/null | sort | while read -r f; do
+  git diff --name-only HEAD -- "${prefix}src/test/" 2>/dev/null | sort | while read -r f; do
     if [ -f "$f" ]; then
       $SHA_CMD "$f"
     fi
@@ -233,7 +243,7 @@ compute_test_sha() {
 
   # If no changes via diff, check last commit
   if [ ! -s "$run_dir/tests.sha" ]; then
-    git diff --name-only HEAD~1 HEAD -- 'src/test/' 2>/dev/null | sort | while read -r f; do
+    git diff --name-only HEAD~1 HEAD -- "${prefix}src/test/" 2>/dev/null | sort | while read -r f; do
       if [ -f "$f" ]; then
         $SHA_CMD "$f"
       fi
@@ -330,6 +340,8 @@ cmd_start() {
 
   local run_dir="$RUNS_DIR/issue-$nr"
   mkdir -p "$run_dir"
+  KLAERUNG=""
+  PLAN=""
 
   # 1. Read issue
   step "1/12 Reading issue #$nr"
@@ -349,67 +361,87 @@ $zusatz_prompt"
   fi
 
   # 2. Clarification
-  step "2/12 Clarification round"
   local prompt
-  prompt="$(fill_template "$PROMPTS_DIR/klaerung.md")"
   local klaerung_text=""
-  local ai_response
-  ai_response="$(run_claude planner "$prompt")"
-  printf "\n%s\n\n" "$ai_response"
 
-  local no_questions
-  no_questions="$(echo "$ai_response" | grep -ci "keine rueckfragen" || true)"
-  no_questions="$(echo "$no_questions" | tr -d '[:space:]')"
-  if [ "${no_questions:-0}" -gt 0 ] 2>/dev/null; then
-    info "No clarification questions from AI."
-    klaerung_text="Keine Rueckfragen."
-  else
-    info "Please answer the clarification questions:"
-    local q_num=1
-    local all_qa=""
-    while [ $q_num -le 5 ]; do
-      local question
-      question="$(printf '%s' "$ai_response" | grep "^${q_num}[\.\)]" || true)"
-      if [ -z "$question" ]; then
-        break
-      fi
-      printf "\n%bQ%d:%b %s\n" "$BOLD" "$q_num" "$NC" "$question"
-      local answer
-      prompt_input "Your answer" answer
-      all_qa="${all_qa}
+  if [ -f "$run_dir/klaerung.md" ] && [ -f "$run_dir/plan.md" ]; then
+    info "Found existing clarification and plan from previous run."
+    if confirm "Resume with existing plan?"; then
+      step "2/12 Clarification round (reused)"
+      klaerung_text="$(cat "$run_dir/klaerung.md")"
+      KLAERUNG="$klaerung_text"
+      step "3/12 Creating plan (reused)"
+      PLAN="$(cat "$run_dir/plan.md")"
+      info "Resuming from step 4."
+    else
+      info "Starting fresh. Removing old run data."
+      rm -f "$run_dir/klaerung.md" "$run_dir/plan.md"
+    fi
+  fi
+
+  if [ -z "$KLAERUNG" ]; then
+    step "2/12 Clarification round"
+    prompt="$(fill_template "$PROMPTS_DIR/klaerung.md")"
+    local ai_response
+    ai_response="$(run_claude planner "$prompt")"
+    printf "\n%s\n\n" "$ai_response"
+
+    local no_questions
+    no_questions="$(echo "$ai_response" | grep -ci "keine rueckfragen" || true)"
+    no_questions="$(echo "$no_questions" | tr -d '[:space:]')"
+    if [ "${no_questions:-0}" -gt 0 ] 2>/dev/null; then
+      info "No clarification questions from AI."
+      klaerung_text="Keine Rueckfragen."
+    else
+      info "Please answer the clarification questions:"
+      local q_num=1
+      local all_qa=""
+      while [ $q_num -le 5 ]; do
+        local question
+        question="$(printf '%s' "$ai_response" | grep "^${q_num}[\.\)]" || true)"
+        if [ -z "$question" ]; then
+          break
+        fi
+        printf "\n%bQ%d:%b %s\n" "$BOLD" "$q_num" "$NC" "$question"
+        local answer
+        prompt_input "Your answer" answer
+        all_qa="${all_qa}
 Q${q_num}: ${question}
 A${q_num}: ${answer}
 "
-      q_num=$((q_num + 1))
-    done
-    klaerung_text="$all_qa"
+        q_num=$((q_num + 1))
+      done
+      klaerung_text="$all_qa"
+    fi
+
+    printf '%s\n' "$klaerung_text" > "$run_dir/klaerung.md"
+    KLAERUNG="$klaerung_text"
   fi
 
-  printf '%s\n' "$klaerung_text" > "$run_dir/klaerung.md"
-  KLAERUNG="$klaerung_text"
-
-  # 3. Plan
-  step "3/12 Creating plan"
-  prompt="$(fill_template "$PROMPTS_DIR/plan.md")"
-  local plan_text
-  plan_text="$(run_claude planner "$prompt")"
-  printf "\n%s\n\n" "$plan_text"
-
-  while true; do
-    if confirm "Approve plan?"; then
-      break
-    fi
-    local feedback
-    prompt_input "Feedback for new plan" feedback
-    KLAERUNG="${KLAERUNG}
-Plan feedback: ${feedback}"
+  if [ -z "$PLAN" ]; then
+    # 3. Plan
+    step "3/12 Creating plan"
     prompt="$(fill_template "$PROMPTS_DIR/plan.md")"
+    local plan_text
     plan_text="$(run_claude planner "$prompt")"
     printf "\n%s\n\n" "$plan_text"
-  done
 
-  printf '%s\n' "$plan_text" > "$run_dir/plan.md"
-  PLAN="$plan_text"
+    while true; do
+      if confirm "Approve plan?"; then
+        break
+      fi
+      local feedback
+      prompt_input "Feedback for new plan" feedback
+      KLAERUNG="${KLAERUNG}
+Plan feedback: ${feedback}"
+      prompt="$(fill_template "$PROMPTS_DIR/plan.md")"
+      plan_text="$(run_claude planner "$prompt")"
+      printf "\n%s\n\n" "$plan_text"
+    done
+
+    printf '%s\n' "$plan_text" > "$run_dir/plan.md"
+    PLAN="$plan_text"
+  fi
 
   # 4. Branch
   step "4/12 Checking branch"
@@ -471,7 +503,7 @@ Plan feedback: ${feedback}"
   # 6. Template
   step "5/12 Creating template (AI)"
   prompt="$(fill_template "$PROMPTS_DIR/template.md")"
-  run_claude scaffolder "$prompt" > /dev/null
+  run_claude scaffolder "$prompt"
   info "Template created."
 
   # 7. Tests
@@ -514,7 +546,7 @@ ${fix_feedback}"
 
     step "Correcting template and tests (AI)"
     prompt="$(fill_template "$PROMPTS_DIR/template.md")"
-    run_claude scaffolder "$prompt" > /dev/null
+    run_claude scaffolder "$prompt"
     prompt="$(fill_template "$PROMPTS_DIR/tests.md")"
     test_output="$(run_claude test-writer "$prompt")"
     printf "\n%s\n\n" "$test_output"
@@ -539,12 +571,25 @@ ${fix_feedback}"
   echo "$modul" > "$run_dir/modul"
 
   local scope="${modul:-app}"
+  local src_prefix=""
+  if [ -n "$modul" ]; then
+    src_prefix="$modul/"
+  fi
   if $DRY_RUN; then
-    info "[DRY-RUN] git add src/main/ && git commit"
+    info "[DRY-RUN] git add template files && git commit"
   else
-    git add src/main/
-    git commit -m "chore($scope): add template with TODOs #$nr"
-    info "Template committed."
+    local f
+    for f in "${src_prefix}src/main/" "${src_prefix}pom.xml" pom.xml; do
+      if [ -e "$f" ]; then
+        git add "$f"
+      fi
+    done
+    if git diff --cached --quiet; then
+      warn "No template files to commit."
+    else
+      git commit -m "chore($scope): add template with TODOs #$nr"
+      info "Template committed."
+    fi
   fi
 
   # 11. Check 2: tests must be red (assertion failures)
@@ -552,7 +597,9 @@ ${fix_feedback}"
   if $DRY_RUN; then
     info "[DRY-RUN] ./mvnw test and check result"
   else
-    git add src/test/
+    if [ -d "${src_prefix}src/test/" ]; then
+      git add "${src_prefix}src/test/"
+    fi
     local test_exit=0
     local test_log
     test_log="$(run_mvn_tests "$modul" 2>&1)" || test_exit=$?
@@ -590,18 +637,24 @@ ${fix_feedback}"
   if $DRY_RUN; then
     info "[DRY-RUN] compute checksums -> $run_dir/tests.sha"
   else
-    compute_test_sha "$run_dir"
+    compute_test_sha "$run_dir" "$src_prefix"
     info "Checksums saved."
   fi
 
   # 13. Commit tests
   step "12/12 Committing tests"
   if $DRY_RUN; then
-    info "[DRY-RUN] git add src/test/ && git commit"
+    info "[DRY-RUN] git add ${src_prefix}src/test/ && git commit"
   else
-    git add src/test/
-    git commit -m "test($scope): add unit tests (red) #$nr"
-    info "Tests committed."
+    if [ -d "${src_prefix}src/test/" ]; then
+      git add "${src_prefix}src/test/"
+    fi
+    if git diff --cached --quiet; then
+      warn "No test files to commit."
+    else
+      git commit -m "test($scope): add unit tests (red) #$nr"
+      info "Tests committed."
+    fi
   fi
 
   info "Done. Template and tests are committed. Next steps:"
@@ -664,6 +717,10 @@ cmd_commit() {
   local modul=""
   if [ -f "$run_dir/modul" ]; then
     modul="$(cat "$run_dir/modul")"
+  fi
+  local src_prefix=""
+  if [ -n "$modul" ]; then
+    src_prefix="$modul/"
   fi
 
   # 1. Tests must be green
@@ -756,7 +813,7 @@ cmd_commit() {
     if ! git diff --quiet 2>/dev/null || ! git diff --cached --quiet 2>/dev/null; then
       has_changes=true
     fi
-    if [ "$(git status --porcelain -- src/ 2>/dev/null | wc -l | tr -d ' ')" -gt 0 ]; then
+    if [ "$(git status --porcelain -- "${src_prefix}src/" 2>/dev/null | wc -l | tr -d ' ')" -gt 0 ]; then
       has_changes=true
     fi
 
@@ -773,7 +830,7 @@ cmd_commit() {
 $grund"
       fi
 
-      git add src/
+      git add "${src_prefix}src/" "${src_prefix}pom.xml" pom.xml 2>/dev/null || true
       git commit -m "$commit_msg"
       info "Committed."
     else

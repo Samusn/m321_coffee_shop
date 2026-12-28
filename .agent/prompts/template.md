@@ -21,5 +21,7 @@ Erstelle das Template gemaess Plan:
   throw new UnsupportedOperationException("TODO")).
 - TODO-Kommentare nach den TODO-Regeln in AGENTS.md.
 - Javadoc mit Akzeptanzkriterium und zugehoerigen Testnamen.
-- Nur Dateien unter src/main/ anlegen oder aendern.
+- Dateien unter src/main/ anlegen oder aendern.
+- Modul-pom.xml anlegen (Abhaengigkeiten gemaess Plan).
+- Modul im Parent-pom.xml unter <modules> eintragen.
 - Keine Implementierung, nur Struktur.
