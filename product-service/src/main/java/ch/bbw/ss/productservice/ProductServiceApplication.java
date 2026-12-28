@@ -5,9 +5,6 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 /**
  * Entry point of the product catalog service.
- *
- * <p>Acceptance criterion 1: the module exists, the service starts and registers with Eureka.
- * Tests: {@code ProductServiceRegistrationTest#shouldRegisterWithEurekaWhenServiceStarts}.
  */
 @SpringBootApplication
 public class ProductServiceApplication {

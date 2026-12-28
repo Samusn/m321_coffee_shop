@@ -9,12 +9,6 @@ import java.math.BigDecimal;
 /**
  * Request body to create or update a product.
  *
- * <p>Acceptance criterion 7: name not blank, price greater than zero, stock zero or more.
- * Tests: {@code ProductControllerTest#shouldReturnBadRequestWhenNameIsBlank},
- * {@code ProductControllerTest#shouldReturnBadRequestWhenPriceIsNotPositive},
- * {@code ProductControllerTest#shouldReturnBadRequestWhenStockIsNegative},
- * {@code ProductControllerTest#shouldReturnCreatedWhenStockIsZero}.
- *
  * @param name        name of the product, must not be blank
  * @param description optional description
  * @param price       price, must be greater than zero

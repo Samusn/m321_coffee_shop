@@ -8,10 +8,6 @@ import java.math.BigDecimal;
 
 /**
  * Product of the catalog, persisted in the product database.
- *
- * <p>Acceptance criterion 4: own PostgreSQL database is connected.
- * Tests: {@code ProductIntegrationTest#shouldPersistProductWhenCreatedViaRest},
- * {@code ProductIntegrationTest#shouldReturnStoredProductWhenGetByIdIsCalled}.
  */
 @Entity
 public class Product {
