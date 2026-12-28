@@ -11,25 +11,16 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.client.RestClient;
 
-/**
- * Tests for issue #5: the eureka-server module starts and serves its dashboard.
- */
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 class EurekaServerApplicationTests {
 
     @LocalServerPort
     private int port;
 
-    /**
-     * Acceptance criterion 2: the eureka-server module starts.
-     */
     @Test
     void contextLoads() {
     }
 
-    /**
-     * Acceptance criterion 3: the Eureka dashboard is reachable.
-     */
     @Test
     void shouldReturnDashboardWhenRootIsRequested() {
         // Given
