@@ -330,6 +330,8 @@ cmd_start() {
 
   local run_dir="$RUNS_DIR/issue-$nr"
   mkdir -p "$run_dir"
+  KLAERUNG=""
+  PLAN=""
 
   # 1. Read issue
   step "1/12 Reading issue #$nr"
@@ -349,67 +351,87 @@ $zusatz_prompt"
   fi
 
   # 2. Clarification
-  step "2/12 Clarification round"
   local prompt
-  prompt="$(fill_template "$PROMPTS_DIR/klaerung.md")"
   local klaerung_text=""
-  local ai_response
-  ai_response="$(run_claude planner "$prompt")"
-  printf "\n%s\n\n" "$ai_response"
 
-  local no_questions
-  no_questions="$(echo "$ai_response" | grep -ci "keine rueckfragen" || true)"
-  no_questions="$(echo "$no_questions" | tr -d '[:space:]')"
-  if [ "${no_questions:-0}" -gt 0 ] 2>/dev/null; then
-    info "No clarification questions from AI."
-    klaerung_text="Keine Rueckfragen."
-  else
-    info "Please answer the clarification questions:"
-    local q_num=1
-    local all_qa=""
-    while [ $q_num -le 5 ]; do
-      local question
-      question="$(printf '%s' "$ai_response" | grep "^${q_num}[\.\)]" || true)"
-      if [ -z "$question" ]; then
-        break
-      fi
-      printf "\n%bQ%d:%b %s\n" "$BOLD" "$q_num" "$NC" "$question"
-      local answer
-      prompt_input "Your answer" answer
-      all_qa="${all_qa}
+  if [ -f "$run_dir/klaerung.md" ] && [ -f "$run_dir/plan.md" ]; then
+    info "Found existing clarification and plan from previous run."
+    if confirm "Resume with existing plan?"; then
+      step "2/12 Clarification round (reused)"
+      klaerung_text="$(cat "$run_dir/klaerung.md")"
+      KLAERUNG="$klaerung_text"
+      step "3/12 Creating plan (reused)"
+      PLAN="$(cat "$run_dir/plan.md")"
+      info "Resuming from step 4."
+    else
+      info "Starting fresh. Removing old run data."
+      rm -f "$run_dir/klaerung.md" "$run_dir/plan.md"
+    fi
+  fi
+
+  if [ -z "$KLAERUNG" ]; then
+    step "2/12 Clarification round"
+    prompt="$(fill_template "$PROMPTS_DIR/klaerung.md")"
+    local ai_response
+    ai_response="$(run_claude planner "$prompt")"
+    printf "\n%s\n\n" "$ai_response"
+
+    local no_questions
+    no_questions="$(echo "$ai_response" | grep -ci "keine rueckfragen" || true)"
+    no_questions="$(echo "$no_questions" | tr -d '[:space:]')"
+    if [ "${no_questions:-0}" -gt 0 ] 2>/dev/null; then
+      info "No clarification questions from AI."
+      klaerung_text="Keine Rueckfragen."
+    else
+      info "Please answer the clarification questions:"
+      local q_num=1
+      local all_qa=""
+      while [ $q_num -le 5 ]; do
+        local question
+        question="$(printf '%s' "$ai_response" | grep "^${q_num}[\.\)]" || true)"
+        if [ -z "$question" ]; then
+          break
+        fi
+        printf "\n%bQ%d:%b %s\n" "$BOLD" "$q_num" "$NC" "$question"
+        local answer
+        prompt_input "Your answer" answer
+        all_qa="${all_qa}
 Q${q_num}: ${question}
 A${q_num}: ${answer}
 "
-      q_num=$((q_num + 1))
-    done
-    klaerung_text="$all_qa"
+        q_num=$((q_num + 1))
+      done
+      klaerung_text="$all_qa"
+    fi
+
+    printf '%s\n' "$klaerung_text" > "$run_dir/klaerung.md"
+    KLAERUNG="$klaerung_text"
   fi
 
-  printf '%s\n' "$klaerung_text" > "$run_dir/klaerung.md"
-  KLAERUNG="$klaerung_text"
-
-  # 3. Plan
-  step "3/12 Creating plan"
-  prompt="$(fill_template "$PROMPTS_DIR/plan.md")"
-  local plan_text
-  plan_text="$(run_claude planner "$prompt")"
-  printf "\n%s\n\n" "$plan_text"
-
-  while true; do
-    if confirm "Approve plan?"; then
-      break
-    fi
-    local feedback
-    prompt_input "Feedback for new plan" feedback
-    KLAERUNG="${KLAERUNG}
-Plan feedback: ${feedback}"
+  if [ -z "$PLAN" ]; then
+    # 3. Plan
+    step "3/12 Creating plan"
     prompt="$(fill_template "$PROMPTS_DIR/plan.md")"
+    local plan_text
     plan_text="$(run_claude planner "$prompt")"
     printf "\n%s\n\n" "$plan_text"
-  done
 
-  printf '%s\n' "$plan_text" > "$run_dir/plan.md"
-  PLAN="$plan_text"
+    while true; do
+      if confirm "Approve plan?"; then
+        break
+      fi
+      local feedback
+      prompt_input "Feedback for new plan" feedback
+      KLAERUNG="${KLAERUNG}
+Plan feedback: ${feedback}"
+      prompt="$(fill_template "$PROMPTS_DIR/plan.md")"
+      plan_text="$(run_claude planner "$prompt")"
+      printf "\n%s\n\n" "$plan_text"
+    done
+
+    printf '%s\n' "$plan_text" > "$run_dir/plan.md"
+    PLAN="$plan_text"
+  fi
 
   # 4. Branch
   step "4/12 Checking branch"
@@ -471,7 +493,7 @@ Plan feedback: ${feedback}"
   # 6. Template
   step "5/12 Creating template (AI)"
   prompt="$(fill_template "$PROMPTS_DIR/template.md")"
-  run_claude scaffolder "$prompt" > /dev/null
+  run_claude scaffolder "$prompt"
   info "Template created."
 
   # 7. Tests
@@ -514,7 +536,7 @@ ${fix_feedback}"
 
     step "Correcting template and tests (AI)"
     prompt="$(fill_template "$PROMPTS_DIR/template.md")"
-    run_claude scaffolder "$prompt" > /dev/null
+    run_claude scaffolder "$prompt"
     prompt="$(fill_template "$PROMPTS_DIR/tests.md")"
     test_output="$(run_claude test-writer "$prompt")"
     printf "\n%s\n\n" "$test_output"
