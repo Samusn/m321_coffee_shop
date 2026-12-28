@@ -29,6 +29,9 @@ Bei Widerspruch: anhalten und nachfragen.
   REST-APIs, Konfiguration und URLs in `application.yml` statt hart codiert.
 - Bei unklarer API (Spring Boot 4, Spring Cloud): nachfragen statt raten.
 - Keine sensiblen Daten in Logs.
+- Javadoc nur wo der Code nicht fuer sich spricht. Maximal: ein Satz was die
+  Methode/Klasse tut, `@param` und `@return`. Keine Verweise auf
+  Akzeptanzkriterien, Issue-Nummern oder Testnamen im fertigen Code.
 
 ## Test-Regeln (aus Aufgabenstellung Teil 3)
 
@@ -60,8 +63,8 @@ Bei Widerspruch: anhalten und nachfragen.
   nennen.
 - Kein Java-Code, keine Methodenaufrufe mit Parametern, keine Stream- oder
   Schleifen-Syntax.
-- Jede Methode nennt im Javadoc das Akzeptanzkriterium und die zugehoerigen
-  Tests.
+- Javadoc im Template darf Akzeptanzkriterium und Tests nennen; nach der
+  Implementierung werden diese Verweise entfernt.
 - Grenzfaelle bekommen einen eigenen TODO.
 - Genannte Namen muessen im Template existieren.
 
