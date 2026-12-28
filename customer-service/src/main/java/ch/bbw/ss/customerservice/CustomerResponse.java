@@ -16,15 +16,19 @@ public record CustomerResponse(
 
     /**
      * Converts a customer entity into the response.
-     * Acceptance criterion 2 of issue #11.
-     * Tests: CustomerServiceTests#shouldReturnCustomerWhenDataIsUnique,
-     * CustomerApiTests#shouldReturnCustomerWhenIdExists.
-     *
      * @param customer the stored customer
      * @return the response with all fields of the customer
      */
     public static CustomerResponse from(Customer customer) {
-        // TODO: Create a CustomerResponse with all fields of the customer, including id and keycloakUserId.
-        return null;
+        return new CustomerResponse(
+                customer.getId(),
+                customer.getKeycloakUserId(),
+                customer.getFirstName(),
+                customer.getLastName(),
+                customer.getEmail(),
+                customer.getStreet(),
+                customer.getZipCode(),
+                customer.getCity(),
+                customer.getPhone());
     }
 }

@@ -56,15 +56,16 @@ public class Customer {
 
     /**
      * Takes over the changeable fields of an update request.
-     * Acceptance criterion 2 of issue #11.
-     * Tests: CustomerApiTests#shouldUpdateCustomerWhenEmailIsUnchanged,
-     * CustomerApiTests#shouldKeepKeycloakUserIdWhenUpdateContainsOtherValue.
-     *
      * @param request the new values
      */
     public void update(UpdateCustomerRequest request) {
-        // TODO: Take over firstName, lastName, email, street, zipCode, city and phone from the request.
-        // TODO: Leave keycloakUserId unchanged, because it links the customer to the login.
+        this.firstName = request.firstName();
+        this.lastName = request.lastName();
+        this.email = request.email();
+        this.street = request.street();
+        this.zipCode = request.zipCode();
+        this.city = request.city();
+        this.phone = request.phone();
     }
 
     public Long getId() {
