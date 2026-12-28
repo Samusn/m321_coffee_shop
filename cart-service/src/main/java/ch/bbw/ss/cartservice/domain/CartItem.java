@@ -29,31 +29,11 @@ public class CartItem {
         return unitPrice;
     }
 
-    /**
-     * Calculates the total of this position.
-     *
-     * <p>Acceptance criterion: the cart total is the sum of all line totals (counter-check).
-     *
-     * <p>Tests: {@code CartTest#shouldCalculateTotalWhenCartHasItems}.
-     *
-     * @return unit price multiplied by quantity
-     */
     public BigDecimal lineTotal() {
-        // TODO: Return unitPrice multiplied by quantity.
-        throw new UnsupportedOperationException("TODO");
+        return unitPrice.multiply(BigDecimal.valueOf(quantity));
     }
 
-    /**
-     * Increases the quantity of this position.
-     *
-     * <p>Acceptance criterion K1: adding the same product again sums up the quantity.
-     *
-     * <p>Tests: {@code CartTest#shouldSumQuantityWhenProductAlreadyInCart}.
-     *
-     * @param amount quantity to add
-     */
     public void increaseQuantity(int amount) {
-        // TODO: Add amount to quantity.
-        throw new UnsupportedOperationException("TODO");
+        quantity += amount;
     }
 }
