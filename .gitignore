@@ -34,3 +34,8 @@ build/
 
 ### Agent Pipeline ###
 .agent/aufgabe.md
+.agent/runs/*/plan.md
+.agent/runs/*/status
+
+### Docker ###
+.env
