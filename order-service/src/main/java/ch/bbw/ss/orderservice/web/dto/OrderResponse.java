@@ -9,11 +9,6 @@ import java.util.List;
 /**
  * Order in the REST response.
  *
- * <p>Acceptance criterion 2: the order is returned via REST.
- *
- * <p>Tests: {@code OrderControllerTest.shouldReturnCreatedWhenOrderIsPlaced},
- * {@code OrderControllerTest.shouldReturnOrderWhenGetIsCalled}
- *
  * @param id         ID of the order
  * @param customerId ID of the customer
  * @param status     current status
@@ -30,8 +25,15 @@ public record OrderResponse(
         BigDecimal total) {
 
     public static OrderResponse from(Order order) {
-        // TODO: Map id, customerId, status, createdAt and total of order into a new OrderResponse.
-        // TODO: Map every entry of items via OrderItemResponse from.
-        throw new UnsupportedOperationException("TODO");
+        List<OrderItemResponse> itemResponses = order.getItems().stream()
+                .map(OrderItemResponse::from)
+                .toList();
+        return new OrderResponse(
+                order.getId(),
+                order.getCustomerId(),
+                order.getStatus(),
+                order.getCreatedAt(),
+                itemResponses,
+                order.total());
     }
 }

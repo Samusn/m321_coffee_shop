@@ -3,6 +3,8 @@ package ch.bbw.ss.orderservice.web;
 import ch.bbw.ss.orderservice.domain.InvalidStatusTransitionException;
 import ch.bbw.ss.orderservice.service.EmptyCartException;
 import ch.bbw.ss.orderservice.service.OrderNotFoundException;
+import java.util.stream.Collectors;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -14,48 +16,30 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 @RestControllerAdvice
 public class OrderExceptionHandler {
 
-    /**
-     * Acceptance criterion 2b: an empty cart returns 400.
-     *
-     * <p>Tests: {@code OrderControllerTest.shouldReturnBadRequestWhenCartIsEmpty}
-     */
+    /** Maps an empty cart to 400. */
     @ExceptionHandler(EmptyCartException.class)
     public ProblemDetail handleEmptyCart(EmptyCartException ex) {
-        // TODO: Return a ProblemDetail with status 400 and the message of ex.
-        throw new UnsupportedOperationException("TODO");
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
     }
 
-    /**
-     * Acceptance criterion 2b: an unknown ID returns 404.
-     *
-     * <p>Tests: {@code OrderControllerTest.shouldReturnNotFoundWhenOrderDoesNotExist}
-     */
+    /** Maps an unknown order to 404. */
     @ExceptionHandler(OrderNotFoundException.class)
     public ProblemDetail handleOrderNotFound(OrderNotFoundException ex) {
-        // TODO: Return a ProblemDetail with status 404 and the message of ex.
-        throw new UnsupportedOperationException("TODO");
+        return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
     }
 
-    /**
-     * Acceptance criterion 2a: an invalid status transition returns 409.
-     *
-     * <p>Tests: {@code OrderControllerTest.shouldReturnConflictWhenStatusTransitionIsInvalid}
-     */
+    /** Maps an invalid status transition to 409. */
     @ExceptionHandler(InvalidStatusTransitionException.class)
     public ProblemDetail handleInvalidStatusTransition(InvalidStatusTransitionException ex) {
-        // TODO: Return a ProblemDetail with status 409 and the message of ex.
-        throw new UnsupportedOperationException("TODO");
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
     }
 
-    /**
-     * Acceptance criterion 2b: an invalid request body returns 400.
-     *
-     * <p>Tests: {@code OrderControllerTest.shouldReturnBadRequestWhenCustomerIdIsBlank},
-     * {@code OrderControllerTest.shouldReturnBadRequestWhenStatusIsMissing}
-     */
+    /** Maps a failed bean validation to 400. */
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ProblemDetail handleValidation(MethodArgumentNotValidException ex) {
-        // TODO: Return a ProblemDetail with status 400 and a detail naming the invalid fields.
-        throw new UnsupportedOperationException("TODO");
+        String fields = ex.getBindingResult().getFieldErrors().stream()
+                .map(e -> e.getField() + ": " + e.getDefaultMessage())
+                .collect(Collectors.joining(", "));
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, fields);
     }
 }

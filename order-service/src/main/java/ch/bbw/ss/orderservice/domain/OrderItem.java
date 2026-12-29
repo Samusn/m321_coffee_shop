@@ -50,14 +50,9 @@ public class OrderItem {
     /**
      * Calculates the total of this position.
      *
-     * <p>Acceptance criterion 2: the order total is the sum of all line totals.
-     *
-     * <p>Tests: {@code OrderTest.shouldCalculateTotalWhenItemsArePresent}
-     *
      * @return unitPrice multiplied by quantity
      */
     public BigDecimal lineTotal() {
-        // TODO: Return unitPrice multiplied by quantity.
-        throw new UnsupportedOperationException("TODO");
+        return unitPrice.multiply(BigDecimal.valueOf(quantity));
     }
 }

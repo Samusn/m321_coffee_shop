@@ -44,16 +44,12 @@ public class Order {
     /**
      * Creates a new order for the given customer.
      *
-     * <p>Acceptance criterion 2a: a new order starts with status NEU.
-     *
-     * <p>Tests: {@code OrderTest.shouldHaveStatusNeuWhenCreated}
-     *
      * @param customerId ID of the customer
      */
     public Order(String customerId) {
         this.customerId = customerId;
-        // TODO: Set status to NEU.
-        // TODO: Set createdAt to the current time.
+        this.status = OrderStatus.NEU;
+        this.createdAt = Instant.now();
     }
 
     public Long getId() {
@@ -79,48 +75,35 @@ public class Order {
     /**
      * Appends a position to the order.
      *
-     * <p>Acceptance criterion 2, 3: the positions of the cart are copied into the order.
-     *
-     * <p>Tests: {@code OrderTest.shouldCalculateTotalWhenItemsArePresent},
-     * {@code OrderServiceTest.shouldCreateOrderWithCartItemsWhenCartIsNotEmpty}
-     *
      * @param productId ID of the product
      * @param quantity  ordered quantity
      * @param unitPrice unit price from the cart
      */
     public void addItem(Long productId, int quantity, BigDecimal unitPrice) {
-        // TODO: Append a new OrderItem with productId, quantity and unitPrice to items.
-        throw new UnsupportedOperationException("TODO");
+        items.add(new OrderItem(productId, quantity, unitPrice));
     }
 
     /**
      * Changes the status of the order.
      *
-     * <p>Acceptance criterion 2a: only allowed transitions are accepted, otherwise 409.
-     *
-     * <p>Tests: {@code OrderTest.shouldChangeStatusWhenTransitionIsValid},
-     * {@code OrderTest.shouldThrowWhenTransitionIsInvalid}
-     *
      * @param target the requested new status
      */
     public void changeStatus(OrderStatus target) {
-        // TODO: Set status to target when status allows it via canTransitionTo.
-        // TODO: Throw InvalidStatusTransitionException when canTransitionTo returns false.
-        throw new UnsupportedOperationException("TODO");
+        if (!status.canTransitionTo(target)) {
+            throw new InvalidStatusTransitionException(
+                    "Transition from " + status + " to " + target + " is not allowed");
+        }
+        this.status = target;
     }
 
     /**
      * Calculates the total of the order.
      *
-     * <p>Acceptance criterion 2: the total is the sum of all line totals.
-     *
-     * <p>Tests: {@code OrderTest.shouldCalculateTotalWhenItemsArePresent}
-     *
      * @return sum of lineTotal of all items
      */
     public BigDecimal total() {
-        // TODO: Return the sum of lineTotal of all items.
-        // TODO: Return zero when items is empty.
-        throw new UnsupportedOperationException("TODO");
+        return items.stream()
+                .map(OrderItem::lineTotal)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 }
