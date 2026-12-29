@@ -5,6 +5,14 @@ spring:
     redis:
       host: localhost
       port: 6379
+  kafka:
+    bootstrap-servers: localhost:9092
+    consumer:
+      group-id: ${spring.application.name}
+
+kafka:
+  topics:
+    stock-reserved: stock-reserved
 
 server:
   port: 8082

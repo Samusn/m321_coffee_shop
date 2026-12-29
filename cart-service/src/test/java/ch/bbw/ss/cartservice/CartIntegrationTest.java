@@ -25,10 +25,14 @@ import org.springframework.web.client.RestClient;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
+import org.springframework.kafka.test.context.EmbeddedKafka;
 import org.testcontainers.utility.DockerImageName;
 
 @Testcontainers
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT, properties = "eureka.client.enabled=false")
+@EmbeddedKafka(partitions = 1,
+        topics = {"stock-reserved"},
+        bootstrapServersProperty = "spring.kafka.bootstrap-servers")
 class CartIntegrationTest {
 
     private static final String CUSTOMER_ID = "customer-1";

@@ -15,6 +15,7 @@ import ch.bbw.ss.orderservice.domain.InvalidStatusTransitionException;
 import ch.bbw.ss.orderservice.domain.Order;
 import ch.bbw.ss.orderservice.domain.OrderItem;
 import ch.bbw.ss.orderservice.domain.OrderStatus;
+import ch.bbw.ss.orderservice.messaging.OrderEventPublisher;
 import ch.bbw.ss.orderservice.repository.OrderRepository;
 import java.math.BigDecimal;
 import java.util.List;
@@ -22,8 +23,10 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
 class OrderServiceTest {
@@ -37,11 +40,94 @@ class OrderServiceTest {
     @Mock
     private CartClient cartClient;
 
+    @Mock
+    private OrderEventPublisher orderEventPublisher;
+
     private OrderService orderService;
 
     @BeforeEach
     void setUp() {
-        orderService = new OrderService(orderRepository, cartClient);
+        orderService = new OrderService(orderRepository, cartClient, orderEventPublisher);
+    }
+
+    @Test
+    void shouldPublishOrderCreatedWhenOrderIsSaved() {
+        // Given
+        CartResponse cart = new CartResponse(CUSTOMER_ID, List.of(
+                new CartItemResponse(1L, 2, new BigDecimal("3.50"), new BigDecimal("7.00"))),
+                new BigDecimal("7.00"));
+        when(cartClient.getCart(CUSTOMER_ID)).thenReturn(cart);
+        when(orderRepository.save(any(Order.class))).thenAnswer(invocation -> {
+            Order saved = invocation.getArgument(0);
+            ReflectionTestUtils.setField(saved, "id", ORDER_ID);
+            return saved;
+        });
+        ArgumentCaptor<Order> publishedOrder = ArgumentCaptor.forClass(Order.class);
+
+        // When
+        Order order = orderService.createOrder(CUSTOMER_ID);
+
+        // Then
+        verify(orderEventPublisher).publishOrderCreated(publishedOrder.capture());
+        assertThat(publishedOrder.getValue()).isSameAs(order);
+        assertThat(publishedOrder.getValue().getId()).isEqualTo(ORDER_ID);
+        assertThat(publishedOrder.getValue().getCustomerId()).isEqualTo(CUSTOMER_ID);
+        assertThat(publishedOrder.getValue().getItems())
+                .extracting(OrderItem::getProductId, OrderItem::getQuantity)
+                .containsExactly(tuple(1L, 2));
+    }
+
+    @Test
+    void shouldNotPublishWhenCartIsEmpty() {
+        // Given
+        CartResponse emptyCart = new CartResponse(CUSTOMER_ID, List.of(), BigDecimal.ZERO);
+        when(cartClient.getCart(CUSTOMER_ID)).thenReturn(emptyCart);
+
+        // When / Then
+        assertThatThrownBy(() -> orderService.createOrder(CUSTOMER_ID))
+                .isInstanceOf(EmptyCartException.class);
+        verify(orderEventPublisher, never()).publishOrderCreated(any());
+    }
+
+    @Test
+    void shouldSetStatusBestaetigtWhenStockIsReserved() {
+        // Given
+        Order storedOrder = new Order(CUSTOMER_ID);
+        when(orderRepository.findById(ORDER_ID)).thenReturn(Optional.of(storedOrder));
+        when(orderRepository.save(any(Order.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        // When
+        orderService.confirmOrder(ORDER_ID);
+
+        // Then
+        assertThat(storedOrder.getStatus()).isEqualTo(OrderStatus.BESTAETIGT);
+        verify(orderRepository).save(storedOrder);
+    }
+
+    @Test
+    void shouldSetStatusAbgelehntWhenStockIsRejected() {
+        // Given
+        Order storedOrder = new Order(CUSTOMER_ID);
+        when(orderRepository.findById(ORDER_ID)).thenReturn(Optional.of(storedOrder));
+        when(orderRepository.save(any(Order.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        // When
+        orderService.rejectOrder(ORDER_ID);
+
+        // Then
+        assertThat(storedOrder.getStatus()).isEqualTo(OrderStatus.ABGELEHNT);
+        verify(orderRepository).save(storedOrder);
+    }
+
+    @Test
+    void shouldThrowWhenOrderToConfirmDoesNotExist() {
+        // Given
+        when(orderRepository.findById(ORDER_ID)).thenReturn(Optional.empty());
+
+        // When / Then
+        assertThatThrownBy(() -> orderService.confirmOrder(ORDER_ID))
+                .isInstanceOf(OrderNotFoundException.class);
+        verify(orderRepository, never()).save(any());
     }
 
     @Test

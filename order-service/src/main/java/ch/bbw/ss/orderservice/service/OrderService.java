@@ -3,6 +3,7 @@ package ch.bbw.ss.orderservice.service;
 import ch.bbw.ss.orderservice.client.CartClient;
 import ch.bbw.ss.orderservice.domain.Order;
 import ch.bbw.ss.orderservice.domain.OrderStatus;
+import ch.bbw.ss.orderservice.messaging.OrderEventPublisher;
 import ch.bbw.ss.orderservice.repository.OrderRepository;
 import org.springframework.stereotype.Service;
 
@@ -14,10 +15,13 @@ public class OrderService {
 
     private final OrderRepository orderRepository;
     private final CartClient cartClient;
+    private final OrderEventPublisher orderEventPublisher;
 
-    public OrderService(OrderRepository orderRepository, CartClient cartClient) {
+    public OrderService(OrderRepository orderRepository, CartClient cartClient,
+                        OrderEventPublisher orderEventPublisher) {
         this.orderRepository = orderRepository;
         this.cartClient = cartClient;
+        this.orderEventPublisher = orderEventPublisher;
     }
 
     /**
@@ -35,7 +39,27 @@ public class OrderService {
         for (var item : cart.items()) {
             order.addItem(item.productId(), item.quantity(), item.unitPrice());
         }
-        return orderRepository.save(order);
+        Order saved = orderRepository.save(order);
+        orderEventPublisher.publishOrderCreated(saved);
+        return saved;
+    }
+
+    /**
+     * Confirms an order after the stock was reserved.
+     *
+     * @param orderId ID of the order
+     */
+    public void confirmOrder(Long orderId) {
+        updateStatus(orderId, OrderStatus.BESTAETIGT);
+    }
+
+    /**
+     * Rejects an order after the stock reservation failed.
+     *
+     * @param orderId ID of the order
+     */
+    public void rejectOrder(Long orderId) {
+        updateStatus(orderId, OrderStatus.ABGELEHNT);
     }
 
     /**

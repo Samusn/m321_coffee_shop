@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.kafka.test.context.EmbeddedKafka;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
@@ -28,6 +29,9 @@ import org.springframework.test.context.DynamicPropertySource;
  */
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest(properties = "eureka.client.enabled=false")
+@EmbeddedKafka(partitions = 1,
+        topics = {"order-created", "stock-reserved", "stock-rejected"},
+        bootstrapServersProperty = "spring.kafka.bootstrap-servers")
 class CartClientTest {
 
     private static final String CUSTOMER_ID = "customer-1";
