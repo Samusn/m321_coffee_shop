@@ -44,8 +44,39 @@ Alles loeschen: `docker compose down -v`.
 > schlaegt der Start mit `port is already allocated` fehl. Dann den lokalen
 > Dienst stoppen.
 
+### Frontend starten
+
+Voraussetzung: Node.js ab 22.13. Fuer den Bestelldurchlauf muessen die
+Infrastruktur, der Eureka-Server, alle Services und das Gateway laufen.
+
+1. Abhaengigkeiten installieren:
+   ```bash
+   npm --prefix frontend ci
+   ```
+
+2. Dev-Server starten:
+   ```bash
+   npm --prefix frontend run dev
+   ```
+
+3. `http://localhost:3000` im Browser oeffnen und mit dem Testbenutzer `kunde`
+   anmelden. Die Testbenutzer stehen in `keycloak/realm-coffee-shop.json`.
+
+Der Dev-Server leitet alle Aufrufe unter `/api` an das Gateway auf
+`http://localhost:8080` weiter. Port 3000 ist fest, weil Keycloak nur diese
+Adresse erlaubt.
+
+> **Hinweis:** Der Katalog ist am Anfang leer. Produkte legt der Testbenutzer
+> `barista` (Rolle `staff`) ueber `POST /api/products` an.
+
 ## Tests
 
 ### Alle Tests
+
+### Frontend-Tests
+
+```bash
+npm --prefix frontend test
+```
 
 ### End-to-End-Test
