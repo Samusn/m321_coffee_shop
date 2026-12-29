@@ -1,0 +1,26 @@
+spring:
+  application:
+    name: customer-service
+  config:
+    import:
+      - optional:file:.env[.properties]
+      - optional:file:../.env[.properties]
+  datasource:
+    url: jdbc:postgresql://localhost:5434/${CUSTOMER_DB_NAME:customer_db}?logServerErrorDetail=false
+    username: ${CUSTOMER_DB_USER:customer_user}
+    password: ${CUSTOMER_DB_PASSWORD:}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+  mvc:
+    problemdetails:
+      enabled: true
+
+server:
+  port: 8084
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
