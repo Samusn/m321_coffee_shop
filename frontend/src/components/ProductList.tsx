@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { formatPrice } from '../format'
 import type { Product } from '../types'
 
 interface ProductListProps {
@@ -7,14 +8,49 @@ interface ProductListProps {
   onAdd: (product: Product, quantity: number) => void
 }
 
-/**
- * Shows the catalog.
- * AK3, tests: ProductList.test.tsx
- */
+interface ProductRowProps extends Omit<ProductListProps, 'products'> {
+  product: Product
+}
+
+function ProductRow({ product, canOrder, onAdd }: ProductRowProps) {
+  const [quantityInput, setQuantityInput] = useState('1')
+  const quantity = Number(quantityInput)
+  const isValidQuantity = Number.isInteger(quantity) && quantity >= 1
+
+  return (
+    <li>
+      <div>
+        <h3>{product.name}</h3>
+        <p>{product.description}</p>
+      </div>
+      <span>{formatPrice(product.price)}</span>
+      <label>
+        Menge
+        <input
+          type="number"
+          min="1"
+          step="1"
+          value={quantityInput}
+          onChange={(event) => setQuantityInput(event.target.value)}
+        />
+      </label>
+      <button disabled={!canOrder || !isValidQuantity} onClick={() => onAdd(product, quantity)}>
+        In den Warenkorb
+      </button>
+    </li>
+  )
+}
+
+/** Shows the catalog. */
 export function ProductList({ products, canOrder, onAdd }: ProductListProps) {
-  // TODO: Show name, description and price of every product.
-  // TODO: Show a number input labelled "Menge" with start value 1 and a button "In den Warenkorb" for every product.
-  // TODO: Call onAdd with the product and the entered quantity when the button is clicked.
-  // TODO: Edge case: disable the button if canOrder is false or the quantity is not a whole number of at least 1.
-  return null
+  return (
+    <section>
+      <h2>Produkte</h2>
+      <ul>
+        {products.map((product) => (
+          <ProductRow key={product.id} product={product} canOrder={canOrder} onAdd={onAdd} />
+        ))}
+      </ul>
+    </section>
+  )
 }

@@ -6,15 +6,13 @@ import { getCustomerId, initAuth, login, logout } from './auth/keycloak'
 import { CartView } from './components/CartView'
 import { OrderStatusView } from './components/OrderStatusView'
 import { ProductList } from './components/ProductList'
+import { toErrorMessage } from './format'
 import type { Cart, Order, Product } from './types'
 
 const CART_RELOAD_ATTEMPTS = 5
 const CART_RELOAD_DELAY_MS = 500
 
-/**
- * Connects login, catalog, cart and order.
- * AK1 and AK3, tests: App.test.tsx
- */
+/** Connects login, catalog, cart and order. */
 export function App() {
   const [customerId, setCustomerId] = useState<string>()
   const [products, setProducts] = useState<Product[]>([])
@@ -24,31 +22,71 @@ export function App() {
   const [errorMessage, setErrorMessage] = useState<string>()
 
   useEffect(() => {
-    // TODO: Load the products and show them, even if nobody is logged in.
-    // TODO: Initialise the login and, if the user is logged in, set customerId and load the cart.
-    // TODO: Edge case: set errorMessage if loading fails.
+    void runWithErrorMessage(async () => setProducts(await getProducts()))
+    void runWithErrorMessage(async () => {
+      const isLoggedIn = await initAuth()
+      const loggedInCustomerId = getCustomerId()
+      if (isLoggedIn && loggedInCustomerId) {
+        setCustomerId(loggedInCustomerId)
+        setCart(await getCart(loggedInCustomerId))
+      }
+    })
   }, [])
 
+  async function runWithErrorMessage(action: () => Promise<void>): Promise<void> {
+    try {
+      await action()
+    } catch (error) {
+      setErrorMessage(toErrorMessage(error))
+    }
+  }
+
   async function handleAdd(product: Product, quantity: number): Promise<void> {
-    // TODO: Add the product to the cart of the customer and show the updated cart.
-    // TODO: Edge case: set errorMessage if adding fails.
+    if (!customerId) {
+      return
+    }
+    setErrorMessage(undefined)
+    await runWithErrorMessage(async () => setCart(await addItem(customerId, product, quantity)))
   }
 
   async function handleRemove(productId: number): Promise<void> {
-    // TODO: Remove the product from the cart and load the cart again.
-    // TODO: Edge case: set errorMessage if removing fails.
+    if (!customerId) {
+      return
+    }
+    setErrorMessage(undefined)
+    await runWithErrorMessage(async () => {
+      await removeItem(customerId, productId)
+      setCart(await getCart(customerId))
+    })
   }
 
   async function handleOrder(): Promise<void> {
-    // TODO: Place the order and show it, isOrdering is true while the request is running.
-    // TODO: Remove an old errorMessage before ordering.
-    // TODO: Edge case: set errorMessage if ordering fails.
+    if (!customerId) {
+      return
+    }
+    setErrorMessage(undefined)
+    setIsOrdering(true)
+    await runWithErrorMessage(async () => setOrder(await createOrder(customerId)))
+    setIsOrdering(false)
   }
 
   async function handleOrderCompleted(completedOrder: Order): Promise<void> {
-    // TODO: Load the products and the cart again.
-    // TODO: Edge case: the cart is emptied with a delay, so after a confirmed order load it again until it is empty.
-    // TODO: Edge case: stop after CART_RELOAD_ATTEMPTS attempts and wait CART_RELOAD_DELAY_MS between them.
+    await runWithErrorMessage(async () => {
+      setProducts(await getProducts())
+      await reloadCart(completedOrder)
+    })
+  }
+
+  /** Reloads the cart, several times after a confirmed order because it is emptied with a delay. */
+  async function reloadCart({ customerId: orderCustomerId, status }: Order): Promise<void> {
+    for (let attempt = 1; attempt <= CART_RELOAD_ATTEMPTS; attempt++) {
+      const reloadedCart = await getCart(orderCustomerId)
+      setCart(reloadedCart)
+      if (status !== 'BESTAETIGT' || reloadedCart.items.length === 0) {
+        return
+      }
+      await new Promise((resolve) => setTimeout(resolve, CART_RELOAD_DELAY_MS))
+    }
   }
 
   return (

@@ -30,3 +30,25 @@ button:disabled {
 [role='alert'] {
   color: #a11212;
 }
+
+ul {
+  padding: 0;
+  list-style: none;
+}
+
+li {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid #dccfc2;
+}
+
+li > :first-child {
+  flex: 1;
+}
+
+input {
+  width: 4rem;
+  margin-left: 0.5rem;
+}

@@ -1,4 +1,5 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
+import { formatPrice } from '../format'
 import { useOrderStatus } from '../hooks/useOrderStatus'
 import type { Order, OrderStatus } from '../types'
 
@@ -15,14 +16,26 @@ interface OrderStatusViewProps {
   onCompleted: (order: Order) => void
 }
 
-/**
- * Shows an order and its current status.
- * AK3, tests: App.test.tsx
- */
+/** Shows an order and its current status. */
 export function OrderStatusView({ initialOrder, onCompleted }: OrderStatusViewProps) {
-  // TODO: Get the latest order from useOrderStatus and show its id, its total and the matching text of STATUS_LABELS.
-  // TODO: Call onCompleted with the order as soon as its status is BESTAETIGT or ABGELEHNT.
-  // TODO: Edge case: call onCompleted only once per order, even if the component renders again.
-  // TODO: Edge case: show a message if the polling failed or timed out.
-  return null
+  const { order, error, timedOut } = useOrderStatus(initialOrder)
+  const isCompletionReported = useRef(false)
+
+  useEffect(() => {
+    const isCompleted = order.status === 'BESTAETIGT' || order.status === 'ABGELEHNT'
+    if (isCompleted && !isCompletionReported.current) {
+      isCompletionReported.current = true
+      onCompleted(order)
+    }
+  }, [order, onCompleted])
+
+  return (
+    <section>
+      <h2>Bestellung {order.id}</h2>
+      <p>Total: {formatPrice(order.total)}</p>
+      <p>Status: {STATUS_LABELS[order.status]}</p>
+      {error && <p role="alert">Der Status konnte nicht geladen werden: {error}</p>}
+      {timedOut && <p role="alert">Die Bestellung ist noch nicht verarbeitet. Bitte warte noch etwas.</p>}
+    </section>
+  )
 }
