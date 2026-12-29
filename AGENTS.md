@@ -60,6 +60,8 @@ Bei Widerspruch: anhalten und nachfragen.
   nennen.
 - Kein Java-Code, keine Methodenaufrufe mit Parametern, keine Stream- oder
   Schleifen-Syntax.
+- Javadoc im Template darf Akzeptanzkriterium und Tests nennen; nach der
+  Implementierung werden diese Verweise entfernt.
 - Grenzfaelle bekommen einen eigenen TODO.
 - Genannte Namen muessen im Template existieren.
 

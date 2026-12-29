@@ -20,6 +20,7 @@
         <module>gateway</module>
         <module>cart-service</module>
         <module>product-service</module>
+        <module>customer-service</module>
     </modules>
 
     <properties>
