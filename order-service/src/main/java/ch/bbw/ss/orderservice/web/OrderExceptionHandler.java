@@ -26,8 +26,7 @@ public class OrderExceptionHandler {
     /** Maps an unavailable cart service to 503. */
     @ExceptionHandler(CartUnavailableException.class)
     public ProblemDetail handleCartUnavailable(CartUnavailableException ex) {
-        // TODO: Answer with status 503 and the message of the exception.
-        return null;
+        return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage());
     }
 
     /** Maps an unknown order to 404. */

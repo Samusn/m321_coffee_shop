@@ -1,6 +1,8 @@
 package ch.bbw.ss.orderservice.client;
 
 import ch.bbw.ss.orderservice.client.dto.CartResponse;
+import ch.bbw.ss.orderservice.service.CartUnavailableException;
+import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -9,7 +11,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 @FeignClient(name = "cart-service")
 public interface CartClient {
 
-    // TODO: Protect getCart with the circuit breaker "cart-service-cb" and use getCartFallback as its fallback.
+    @CircuitBreaker(name = "cart-service-cb", fallbackMethod = "getCartFallback")
     @GetMapping("/api/carts/{customerId}")
     CartResponse getCart(@PathVariable String customerId);
 
@@ -21,7 +23,6 @@ public interface CartClient {
      * @return never a cart, the call always ends with an exception
      */
     default CartResponse getCartFallback(String customerId, Throwable cause) {
-        // TODO: Signal with a CartUnavailableException that the cart cannot be loaded, and keep the cause.
-        return null;
+        throw new CartUnavailableException("Cart is currently unavailable, please try again later", cause);
     }
 }
