@@ -39,3 +39,7 @@ build/
 
 ### Docker ###
 .env
+
+### Frontend ###
+node_modules/
+frontend/dist/
