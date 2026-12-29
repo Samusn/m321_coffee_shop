@@ -1,5 +1,6 @@
 package ch.bbw.ss.productservice.domain;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -20,6 +21,7 @@ public class Product {
 
     private String description;
 
+    @Column(precision = 10, scale = 2)
     private BigDecimal price;
 
     private int stock;
