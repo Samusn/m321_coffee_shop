@@ -29,9 +29,6 @@ Bei Widerspruch: anhalten und nachfragen.
   REST-APIs, Konfiguration und URLs in `application.yml` statt hart codiert.
 - Bei unklarer API (Spring Boot 4, Spring Cloud): nachfragen statt raten.
 - Keine sensiblen Daten in Logs.
-- Javadoc nur wo der Code nicht fuer sich spricht. Maximal: ein Satz was die
-  Methode/Klasse tut, `@param` und `@return`. Keine Verweise auf
-  Akzeptanzkriterien, Issue-Nummern oder Testnamen im fertigen Code.
 
 ## Test-Regeln (aus Aufgabenstellung Teil 3)
 
