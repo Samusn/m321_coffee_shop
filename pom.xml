@@ -19,6 +19,7 @@
         <module>eureka-server</module>
         <module>gateway</module>
         <module>cart-service</module>
+        <module>customer-service</module>
     </modules>
 
     <properties>
