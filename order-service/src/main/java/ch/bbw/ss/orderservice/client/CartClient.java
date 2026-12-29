@@ -9,6 +9,19 @@ import org.springframework.web.bind.annotation.PathVariable;
 @FeignClient(name = "cart-service")
 public interface CartClient {
 
+    // TODO: Protect getCart with the circuit breaker "cart-service-cb" and use getCartFallback as its fallback.
     @GetMapping("/api/carts/{customerId}")
     CartResponse getCart(@PathVariable String customerId);
+
+    /**
+     * Replaces getCart when the cart service is unavailable.
+     *
+     * @param customerId ID of the customer
+     * @param cause      reason why the call failed
+     * @return never a cart, the call always ends with an exception
+     */
+    default CartResponse getCartFallback(String customerId, Throwable cause) {
+        // TODO: Signal with a CartUnavailableException that the cart cannot be loaded, and keep the cause.
+        return null;
+    }
 }

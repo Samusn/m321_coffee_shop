@@ -18,3 +18,7 @@ eureka:
   client:
     service-url:
       defaultZone: http://localhost:8761/eureka/
+
+# TODO: Limit the connect and read timeout of the Feign client cart-service to 1 second.
+# TODO: Let the circuit breaker cart-service-cb evaluate the last 3 calls, starting at 3 calls.
+# TODO: Open the circuit breaker cart-service-cb at a failure rate of 50 percent and keep it open for 20 seconds.

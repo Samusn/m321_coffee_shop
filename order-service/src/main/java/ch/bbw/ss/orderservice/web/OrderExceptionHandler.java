@@ -1,6 +1,7 @@
 package ch.bbw.ss.orderservice.web;
 
 import ch.bbw.ss.orderservice.domain.InvalidStatusTransitionException;
+import ch.bbw.ss.orderservice.service.CartUnavailableException;
 import ch.bbw.ss.orderservice.service.EmptyCartException;
 import ch.bbw.ss.orderservice.service.OrderNotFoundException;
 import java.util.stream.Collectors;
@@ -20,6 +21,13 @@ public class OrderExceptionHandler {
     @ExceptionHandler(EmptyCartException.class)
     public ProblemDetail handleEmptyCart(EmptyCartException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
+    }
+
+    /** Maps an unavailable cart service to 503. */
+    @ExceptionHandler(CartUnavailableException.class)
+    public ProblemDetail handleCartUnavailable(CartUnavailableException ex) {
+        // TODO: Answer with status 503 and the message of the exception.
+        return null;
     }
 
     /** Maps an unknown order to 404. */
