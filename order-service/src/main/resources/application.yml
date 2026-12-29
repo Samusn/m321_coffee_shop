@@ -1,0 +1,20 @@
+spring:
+  config:
+    import: optional:file:../.env[.properties]
+  application:
+    name: order-service
+  datasource:
+    url: jdbc:postgresql://localhost:5433/${ORDER_DB_NAME}
+    username: ${ORDER_DB_USER}
+    password: ${ORDER_DB_PASSWORD}
+  jpa:
+    hibernate:
+      ddl-auto: update
+
+server:
+  port: 8083
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
