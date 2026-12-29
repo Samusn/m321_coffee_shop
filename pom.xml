@@ -21,6 +21,7 @@
         <module>cart-service</module>
         <module>product-service</module>
         <module>customer-service</module>
+        <module>order-service</module>
     </modules>
 
     <properties>
