@@ -45,9 +45,12 @@ Infrastruktur-Komponenten:
 
 ### Zugriffsschutz
 
+Das Gateway ist als OAuth2 Resource Server konfiguriert und prüft jedes eingehende JWT über die JWKS-Signatur von Keycloak (`issuer-uri`), ohne bei jedem Request Keycloak kontaktieren zu müssen. Die Realm-Rollen (`realm_access.roles`) werden durch einen `KeycloakRealmRoleConverter` auf Spring-Security-Authorities (`ROLE_customer`, `ROLE_staff`) gemappt.
+
 - `GET /api/products/**` ist ohne Anmeldung erreichbar, damit der Katalog öffentlich sichtbar ist.
-- Warenkorb, Bestellungen und Kundendaten verlangen ein gültiges JWT. Kundendaten sind damit nur für angemeldete Benutzer erreichbar.
-- Produkte anlegen, ändern und löschen sowie den Bestellstatus setzen darf nur die Rolle `staff`.
+- Warenkorb, Bestellungen und Kundendaten verlangen ein gültiges JWT mit Rolle `customer` oder `staff`.
+- Produkte anlegen, ändern und löschen (`POST`/`PUT`/`DELETE /api/products/**`) sowie den Bestellstatus setzen (`PUT /api/orders/{id}/status`) darf nur die Rolle `staff`.
+- Anfragen ohne oder mit ungültigem Token erhalten `401 Unauthorized`, fehlende Rolle ergibt `403 Forbidden`.
 - Zahlungen werden nicht abgewickelt. Ein Bezahl-Service gehört nicht zum Projektumfang.
 
 ## Architekturskizze
