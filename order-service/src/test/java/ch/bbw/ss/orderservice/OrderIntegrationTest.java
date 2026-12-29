@@ -26,10 +26,14 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.kafka.test.context.EmbeddedKafka;
 import org.springframework.web.client.RestClient;
 
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT, properties = "eureka.client.enabled=false")
+@EmbeddedKafka(partitions = 1,
+        topics = {"order-created", "stock-reserved", "stock-rejected"},
+        bootstrapServersProperty = "spring.kafka.bootstrap-servers")
 class OrderIntegrationTest {
 
     private static final String CUSTOMER_ID = "customer-1";

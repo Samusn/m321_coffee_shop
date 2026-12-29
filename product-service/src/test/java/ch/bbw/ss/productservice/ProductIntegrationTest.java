@@ -21,6 +21,7 @@ import org.springframework.web.client.RestClient;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+import org.springframework.kafka.test.context.EmbeddedKafka;
 import org.testcontainers.utility.DockerImageName;
 
 /**
@@ -28,6 +29,9 @@ import org.testcontainers.utility.DockerImageName;
  */
 @Testcontainers
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT, properties = "eureka.client.enabled=false")
+@EmbeddedKafka(partitions = 1,
+        topics = {"order-created", "stock-reserved", "stock-rejected"},
+        bootstrapServersProperty = "spring.kafka.bootstrap-servers")
 class ProductIntegrationTest {
 
     @Container

@@ -71,4 +71,27 @@ public class Product {
     public void setStock(int stock) {
         this.stock = stock;
     }
+
+    /**
+     * Checks whether enough stock is available for the given quantity.
+     *
+     * @param quantity requested quantity
+     * @return true if stock is at least quantity
+     */
+    public boolean hasStock(int quantity) {
+        return stock >= quantity;
+    }
+
+    /**
+     * Reduces the stock by the given quantity.
+     *
+     * @param quantity quantity to remove from stock
+     * @throws IllegalStateException if the stock is insufficient
+     */
+    public void reduceStock(int quantity) {
+        if (!hasStock(quantity)) {
+            throw new IllegalStateException("Insufficient stock: " + stock + " < " + quantity);
+        }
+        this.stock -= quantity;
+    }
 }

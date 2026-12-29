@@ -31,11 +31,15 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.kafka.test.context.EmbeddedKafka;
 import org.springframework.web.client.RestClient;
 
 /** Failure cases of the cart service, simulated with WireMock and called through the real Feign client. */
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT, properties = "eureka.client.enabled=false")
+@EmbeddedKafka(partitions = 1,
+        topics = {"order-created", "stock-reserved", "stock-rejected"},
+        bootstrapServersProperty = "spring.kafka.bootstrap-servers")
 class CartServiceFailureTest {
 
     private static final String CUSTOMER_ID = "customer-1";

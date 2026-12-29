@@ -20,6 +20,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+import org.springframework.kafka.test.context.EmbeddedKafka;
 import org.testcontainers.utility.DockerImageName;
 
 /**
@@ -28,6 +29,9 @@ import org.testcontainers.utility.DockerImageName;
  */
 @Testcontainers
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT, properties = "eureka.client.fetch-registry=false")
+@EmbeddedKafka(partitions = 1,
+        topics = {"order-created", "stock-reserved", "stock-rejected"},
+        bootstrapServersProperty = "spring.kafka.bootstrap-servers")
 class ProductServiceRegistrationTest {
 
     private static final List<String> RECEIVED_REQUESTS = new CopyOnWriteArrayList<>();
