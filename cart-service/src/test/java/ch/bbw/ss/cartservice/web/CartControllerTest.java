@@ -1,7 +1,5 @@
 package ch.bbw.ss.cartservice.web;
 
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -15,6 +13,8 @@ import ch.bbw.ss.cartservice.domain.Cart;
 import ch.bbw.ss.cartservice.domain.CartItem;
 import ch.bbw.ss.cartservice.service.CartService;
 import ch.bbw.ss.cartservice.service.InvalidCartItemException;
+import ch.bbw.ss.cartservice.service.ProductNotFoundException;
+import ch.bbw.ss.cartservice.service.ProductUnavailableException;
 import java.math.BigDecimal;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -56,10 +56,10 @@ class CartControllerTest {
     void shouldReturnUpdatedCartWhenItemIsAdded() throws Exception {
         // Given
         Cart updatedCart = cartWithItem(1L, 2, "3.50");
-        when(cartService.addItem(eq(CUSTOMER_ID), eq(1L), eq(2), argThat(price -> price.compareTo(new BigDecimal("3.50")) == 0)))
+        when(cartService.addItem(eq(CUSTOMER_ID), eq(1L), eq(2)))
                 .thenReturn(updatedCart);
         String body = """
-                {"productId": 1, "quantity": 2, "unitPrice": 3.50}
+                {"productId": 1, "quantity": 2}
                 """;
 
         // When / Then
@@ -88,10 +88,10 @@ class CartControllerTest {
     void shouldReturnBadRequestWhenQuantityIsInvalid() throws Exception {
         // Given
         String message = "Quantity must be greater than zero";
-        when(cartService.addItem(eq(CUSTOMER_ID), eq(1L), eq(0), any()))
+        when(cartService.addItem(eq(CUSTOMER_ID), eq(1L), eq(0)))
                 .thenThrow(new InvalidCartItemException(message));
         String body = """
-                {"productId": 1, "quantity": 0, "unitPrice": 3.50}
+                {"productId": 1, "quantity": 0}
                 """;
 
         // When / Then
@@ -101,6 +101,40 @@ class CartControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.detail").value(message));
+    }
+
+    @Test
+    void shouldReturnNotFoundWhenProductDoesNotExist() throws Exception {
+        // Given
+        String message = "Product 99 not found";
+        when(cartService.addItem(CUSTOMER_ID, 99L, 1)).thenThrow(new ProductNotFoundException(message, null));
+        String body = """
+                {"productId": 99, "quantity": 1}
+                """;
+
+        // When / Then
+        mockMvc.perform(post("/api/carts/{customerId}/items", CUSTOMER_ID)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value(message));
+    }
+
+    @Test
+    void shouldReturnServiceUnavailableWhenProductServiceIsDown() throws Exception {
+        // Given
+        String message = "Product service is unavailable";
+        when(cartService.addItem(CUSTOMER_ID, 1L, 1)).thenThrow(new ProductUnavailableException(message, null));
+        String body = """
+                {"productId": 1, "quantity": 1}
+                """;
+
+        // When / Then
+        mockMvc.perform(post("/api/carts/{customerId}/items", CUSTOMER_ID)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.detail").value(message));
     }
 

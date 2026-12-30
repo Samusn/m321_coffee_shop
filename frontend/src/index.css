@@ -1,0 +1,54 @@
+body {
+  margin: 0 auto;
+  max-width: 60rem;
+  padding: 1rem;
+  font-family: system-ui, sans-serif;
+  color: #2b1d14;
+  background: #faf6f1;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+button {
+  padding: 0.4rem 0.8rem;
+  border: none;
+  border-radius: 0.3rem;
+  color: #fff;
+  background: #6f4326;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+[role='alert'] {
+  color: #a11212;
+}
+
+ul {
+  padding: 0;
+  list-style: none;
+}
+
+li {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid #dccfc2;
+}
+
+li > :first-child {
+  flex: 1;
+}
+
+input {
+  width: 4rem;
+  margin-left: 0.5rem;
+}

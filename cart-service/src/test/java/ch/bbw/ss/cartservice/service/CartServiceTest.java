@@ -9,12 +9,19 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import ch.bbw.ss.cartservice.client.ProductClient;
+import ch.bbw.ss.cartservice.client.dto.ProductResponse;
 import ch.bbw.ss.cartservice.config.CartProperties;
 import ch.bbw.ss.cartservice.domain.Cart;
 import ch.bbw.ss.cartservice.domain.CartItem;
 import ch.bbw.ss.cartservice.repository.CartRepository;
+import feign.FeignException;
+import feign.Request;
+import feign.Request.HttpMethod;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -32,11 +39,14 @@ class CartServiceTest {
     @Mock
     private CartRepository cartRepository;
 
+    @Mock
+    private ProductClient productClient;
+
     private CartService cartService;
 
     @BeforeEach
     void setUp() {
-        cartService = new CartService(cartRepository, new CartProperties(TTL));
+        cartService = new CartService(cartRepository, new CartProperties(TTL), productClient);
     }
 
     @Test
@@ -77,8 +87,10 @@ class CartServiceTest {
         when(cartRepository.findById(CUSTOMER_ID)).thenReturn(Optional.of(storedCart));
         when(cartRepository.save(any(Cart.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
+        when(productClient.getProduct(1L)).thenReturn(new ProductResponse(1L, new BigDecimal("4.00")));
+
         // When
-        Cart cart = cartService.addItem(CUSTOMER_ID, 1L, 3, new BigDecimal("4.00"));
+        Cart cart = cartService.addItem(CUSTOMER_ID, 1L, 3);
 
         // Then
         assertThat(cart.getItems())
@@ -88,13 +100,54 @@ class CartServiceTest {
     }
 
     @Test
+    void shouldUsePriceOfProductServiceWhenItemIsAdded() {
+        // Given
+        when(cartRepository.findById(CUSTOMER_ID)).thenReturn(Optional.empty());
+        when(cartRepository.save(any(Cart.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(productClient.getProduct(1L)).thenReturn(new ProductResponse(1L, new BigDecimal("4.90")));
+
+        // When
+        Cart cart = cartService.addItem(CUSTOMER_ID, 1L, 3);
+
+        // Then
+        assertThat(cart.getItems().getFirst().getUnitPrice()).isEqualByComparingTo("4.90");
+        assertThat(cart.total()).isEqualByComparingTo("14.70");
+    }
+
+    @Test
+    void shouldThrowWhenProductDoesNotExist() {
+        // Given
+        when(productClient.getProduct(99L))
+                .thenThrow(new FeignException.NotFound("not found", productRequest(), null, Map.of()));
+
+        // When / Then
+        assertThatThrownBy(() -> cartService.addItem(CUSTOMER_ID, 99L, 1))
+                .isInstanceOf(ProductNotFoundException.class);
+        verify(cartRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldThrowWhenProductServiceIsUnavailable() {
+        // Given
+        when(productClient.getProduct(1L))
+                .thenThrow(new FeignException.ServiceUnavailable("unavailable", productRequest(), null, Map.of()));
+
+        // When / Then
+        assertThatThrownBy(() -> cartService.addItem(CUSTOMER_ID, 1L, 1))
+                .isInstanceOf(ProductUnavailableException.class);
+        verify(cartRepository, never()).save(any());
+    }
+
+    @Test
     void shouldAcceptItemWhenPriceIsZero() {
         // Given
         when(cartRepository.findById(CUSTOMER_ID)).thenReturn(Optional.empty());
         when(cartRepository.save(any(Cart.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
+        when(productClient.getProduct(1L)).thenReturn(new ProductResponse(1L, BigDecimal.ZERO));
+
         // When
-        Cart cart = cartService.addItem(CUSTOMER_ID, 1L, 1, BigDecimal.ZERO);
+        Cart cart = cartService.addItem(CUSTOMER_ID, 1L, 1);
 
         // Then
         assertThat(cart.getItems())
@@ -155,8 +208,10 @@ class CartServiceTest {
         when(cartRepository.save(any(Cart.class))).thenAnswer(invocation -> invocation.getArgument(0));
         ArgumentCaptor<Cart> savedCart = ArgumentCaptor.forClass(Cart.class);
 
+        when(productClient.getProduct(1L)).thenReturn(new ProductResponse(1L, new BigDecimal("3.50")));
+
         // When
-        cartService.addItem(CUSTOMER_ID, 1L, 2, new BigDecimal("3.50"));
+        cartService.addItem(CUSTOMER_ID, 1L, 2);
 
         // Then
         verify(cartRepository).save(savedCart.capture());
@@ -168,56 +223,29 @@ class CartServiceTest {
 
     @Test
     void shouldThrowWhenQuantityIsZero() {
-        // Given
-        BigDecimal unitPrice = new BigDecimal("3.50");
-
         // When / Then
-        assertThatThrownBy(() -> cartService.addItem(CUSTOMER_ID, 1L, 0, unitPrice))
+        assertThatThrownBy(() -> cartService.addItem(CUSTOMER_ID, 1L, 0))
                 .isInstanceOf(InvalidCartItemException.class);
         verify(cartRepository, never()).save(any());
     }
 
     @Test
     void shouldThrowWhenQuantityIsNegative() {
-        // Given
-        BigDecimal unitPrice = new BigDecimal("3.50");
-
         // When / Then
-        assertThatThrownBy(() -> cartService.addItem(CUSTOMER_ID, 1L, -1, unitPrice))
-                .isInstanceOf(InvalidCartItemException.class);
-        verify(cartRepository, never()).save(any());
-    }
-
-    @Test
-    void shouldThrowWhenPriceIsNegative() {
-        // Given
-        BigDecimal unitPrice = new BigDecimal("-0.01");
-
-        // When / Then
-        assertThatThrownBy(() -> cartService.addItem(CUSTOMER_ID, 1L, 2, unitPrice))
-                .isInstanceOf(InvalidCartItemException.class);
-        verify(cartRepository, never()).save(any());
-    }
-
-    @Test
-    void shouldThrowWhenPriceIsNull() {
-        // Given
-        BigDecimal unitPrice = null;
-
-        // When / Then
-        assertThatThrownBy(() -> cartService.addItem(CUSTOMER_ID, 1L, 2, unitPrice))
+        assertThatThrownBy(() -> cartService.addItem(CUSTOMER_ID, 1L, -1))
                 .isInstanceOf(InvalidCartItemException.class);
         verify(cartRepository, never()).save(any());
     }
 
     @Test
     void shouldThrowWhenProductIdIsNull() {
-        // Given
-        BigDecimal unitPrice = new BigDecimal("3.50");
-
         // When / Then
-        assertThatThrownBy(() -> cartService.addItem(CUSTOMER_ID, null, 2, unitPrice))
+        assertThatThrownBy(() -> cartService.addItem(CUSTOMER_ID, null, 2))
                 .isInstanceOf(InvalidCartItemException.class);
         verify(cartRepository, never()).save(any());
+    }
+
+    private Request productRequest() {
+        return Request.create(HttpMethod.GET, "/api/products", Map.of(), null, StandardCharsets.UTF_8, null);
     }
 }
