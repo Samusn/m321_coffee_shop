@@ -46,6 +46,8 @@ Voraussetzung: Docker mit Docker Compose.
 | `customer-db` | PostgreSQL 17 | 5434              |
 | `cart-db`     | Redis 7       | 6379              |
 | `keycloak`    | Keycloak 26   | 8180              |
+| `prometheus`  | Prometheus    | 9090              |
+| `grafana`     | Grafana       | 3001              |
 
 Kafka ist von Containern im Compose-Netz unter `kafka:29092` erreichbar,
 lokal unter `localhost:9092`. Topics werden beim ersten Zugriff automatisch

@@ -49,7 +49,7 @@ class ActuatorEndpointTest {
     void shouldAllowActuatorEndpointsWithoutToken(String path) {
         HttpResponse<String> response = get(path);
 
-        assertThat(response.statusCode()).isNotEqualTo(401);
+        assertThat(response.statusCode()).isEqualTo(200);
     }
 
     @Test
