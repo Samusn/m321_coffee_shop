@@ -13,7 +13,7 @@ Bestelldurchlauf und Technologie-Entscheide sind in der
 
 ## Autoren
 
-- Samül Soun
+- Samuel Soun
 - Sebastian Meier
 
 ## Startanleitung
