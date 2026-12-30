@@ -18,5 +18,5 @@ test('shouldPostProductAndQuantityWhenItemIsAdded', async () => {
   const [path, options] = fetchMock.mock.calls[0]
   expect(path).toBe('/api/carts/user-1/items')
   expect(options?.method).toBe('POST')
-  expect(JSON.parse(String(options?.body))).toEqual({ productId: 7, quantity: 2, unitPrice: 4.5 })
+  expect(JSON.parse(String(options?.body))).toEqual({ productId: 7, quantity: 2 })
 })

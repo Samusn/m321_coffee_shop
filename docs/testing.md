@@ -44,7 +44,7 @@ Der Testfall beschreibt eine erfolgreiche Bestellung vom leeren Warenkorb bis zu
 | Schritt | Benutzer | Aufruf | Eingabe | Erwartete Antwort |
 |---|---|---|---|---|
 | 1 | `barista` | `POST /api/products` | `name`: Cappuccino, `description`: Espresso mit Milchschaum, `price`: 4.90, `stock`: 10 | `201 Created` mit der `id` des Produkts |
-| 2 | `kunde` | `POST /api/carts/{customerId}/items` | `productId`: `id` aus Schritt 1, `quantity`: 3, `unitPrice`: 4.90 | `200 OK`, der Warenkorb enthält eine Position mit Total 14.70 |
+| 2 | `kunde` | `POST /api/carts/{customerId}/items` | `productId`: `id` aus Schritt 1, `quantity`: 3 | `200 OK`, der Warenkorb enthält eine Position mit Total 14.70 |
 | 3 | `kunde` | `POST /api/orders` | `customerId` | `201 Created` mit der `id` der Bestellung, Status `NEU` und Total 14.70 |
 
 Der Testfall legt das Produkt selbst an. So ist der Lagerbestand vor der Bestellung bekannt, und der Test hängt nicht von vorhandenen Daten ab.
@@ -76,5 +76,6 @@ In der CI baut und testet der Job `frontend` in `.github/workflows/build.yml` da
 | Teil | Mit KI erstellt | Geprüft mit |
 |---|---|---|
 | Frontend (`frontend/`) | Konfiguration, Code und Tests | Tests aus der Tabelle unter [Frontend](#frontend). Gegenprobe: Eine falsche Menge in `cartApi.ts` macht `cartApi.test.ts` rot. |
+| Preisabfrage im cart-service | Code und Tests | `CartServiceTest` (Preis, unbekanntes Produkt, Ausfall), `CartControllerTest`, `CartIntegrationTest` (manipulierter Preis wird ignoriert) |
 
 ## Testabdeckung (JaCoCo)

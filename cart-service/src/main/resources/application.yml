@@ -1,6 +1,13 @@
 spring:
   application:
     name: cart-service
+  cloud:
+    openfeign:
+      client:
+        config:
+          product-service:
+            connect-timeout: 1000
+            read-timeout: 1000
   data:
     redis:
       host: localhost

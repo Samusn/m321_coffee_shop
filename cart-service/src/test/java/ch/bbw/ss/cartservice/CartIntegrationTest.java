@@ -7,9 +7,16 @@ import ch.bbw.ss.cartservice.domain.Cart;
 import ch.bbw.ss.cartservice.domain.CartItem;
 import ch.bbw.ss.cartservice.repository.CartRepository;
 import ch.bbw.ss.cartservice.service.CartService;
+import com.sun.net.httpserver.HttpServer;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.io.UncheckedIOException;
 import java.math.BigDecimal;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Optional;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -22,6 +29,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.client.RestClient;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -38,6 +47,12 @@ class CartIntegrationTest {
     private static final String CUSTOMER_ID = "customer-1";
     private static final String REDIS_KEY = "carts:" + CUSTOMER_ID;
     private static final long SEVEN_DAYS_IN_SECONDS = Duration.ofDays(7).toSeconds();
+
+    private static final String PRODUCT_JSON = """
+            {"id": 1, "name": "Espresso", "description": null, "price": 3.50, "stock": 10}
+            """;
+
+    private static final HttpServer PRODUCT_SERVICE_STUB = startProductServiceStub();
 
     @Container
     @ServiceConnection(name = "redis")
@@ -58,6 +73,17 @@ class CartIntegrationTest {
 
     private RestClient client;
 
+    @DynamicPropertySource
+    static void registerProductServiceInstance(DynamicPropertyRegistry registry) {
+        registry.add("spring.cloud.discovery.client.simple.instances.product-service[0].uri",
+                () -> "http://localhost:" + PRODUCT_SERVICE_STUB.getAddress().getPort());
+    }
+
+    @AfterAll
+    static void stopProductServiceStub() {
+        PRODUCT_SERVICE_STUB.stop(0);
+    }
+
     @BeforeEach
     void setUp() {
         cartRepository.deleteAll();
@@ -65,10 +91,10 @@ class CartIntegrationTest {
     }
 
     @Test
-    void shouldPersistItemWhenAddedViaRest() {
-        // Given
+    void shouldIgnorePriceOfClientWhenItemIsAddedViaRest() {
+        // Given: the client sends a manipulated price
         String body = """
-                {"productId": 1, "quantity": 2, "unitPrice": 3.50}
+                {"productId": 1, "quantity": 2, "unitPrice": 0.01}
                 """;
 
         // When
@@ -87,6 +113,7 @@ class CartIntegrationTest {
         assertThat(storedCart.get().getItems())
                 .extracting(CartItem::getProductId, CartItem::getQuantity)
                 .containsExactly(tuple(1L, 2));
+        assertThat(storedCart.get().getItems().getFirst().getUnitPrice()).isEqualByComparingTo("3.50");
     }
 
     @Test
@@ -105,11 +132,10 @@ class CartIntegrationTest {
 
     @Test
     void shouldSetExpiryWhenCartIsSaved() {
-        // Given
-        BigDecimal unitPrice = new BigDecimal("3.50");
+        // Given: the product service stub returns the product
 
         // When
-        cartService.addItem(CUSTOMER_ID, 1L, 2, unitPrice);
+        cartService.addItem(CUSTOMER_ID, 1L, 2);
 
         // Then
         Long expiryInSeconds = redisTemplate.getExpire(REDIS_KEY);
@@ -134,5 +160,23 @@ class CartIntegrationTest {
                 .contains("/api/carts/{customerId}")
                 .contains("/api/carts/{customerId}/items")
                 .contains("/api/carts/{customerId}/items/{productId}");
+    }
+
+    private static HttpServer startProductServiceStub() {
+        try {
+            HttpServer server = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
+            server.createContext("/api/products/1", exchange -> {
+                byte[] body = PRODUCT_JSON.getBytes(StandardCharsets.UTF_8);
+                exchange.getResponseHeaders().add("Content-Type", "application/json");
+                exchange.sendResponseHeaders(200, body.length);
+                try (OutputStream out = exchange.getResponseBody()) {
+                    out.write(body);
+                }
+            });
+            server.start();
+            return server;
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 }
