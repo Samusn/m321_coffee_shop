@@ -2,6 +2,7 @@ package ch.bbw.ss.cartservice.messaging;
 
 import static org.mockito.Mockito.verify;
 
+import ch.bbw.ss.cartservice.client.ProductClient;
 import ch.bbw.ss.cartservice.config.CartProperties;
 import ch.bbw.ss.cartservice.event.StockReservedEvent;
 import ch.bbw.ss.cartservice.repository.CartRepository;
@@ -24,11 +25,15 @@ class StockReservedListenerTest {
     @Mock
     private CartRepository cartRepository;
 
+    @Mock
+    private ProductClient productClient;
+
     private StockReservedListener stockReservedListener;
 
     @BeforeEach
     void setUp() {
-        CartService cartService = new CartService(cartRepository, new CartProperties(Duration.ofDays(7)));
+        CartService cartService = new CartService(
+                cartRepository, new CartProperties(Duration.ofDays(7)), productClient);
         stockReservedListener = new StockReservedListener(cartService);
     }
 

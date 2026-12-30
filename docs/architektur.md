@@ -20,7 +20,7 @@ Das System besteht aus vier fachlichen Microservices: Produktkatalog, Warenkorb,
 | Service | Aufgabe | Endpunkte (über Gateway) | Datenbank | Kafka |
 |---|---|---|---|---|
 | **product-service** (Produktkatalog) | Verwaltet Produkte mit Name, Beschreibung, Preis und Lagerbestand. Reserviert Lagerbestand für Bestellungen. | `GET /api/products`, `GET /api/products/{id}`, `POST /api/products`, `PUT /api/products/{id}`, `DELETE /api/products/{id}` | PostgreSQL (`product-db`) | konsumiert `order-created`; produziert `stock-reserved`, `stock-rejected` |
-| **cart-service** (Warenkorb) | Hält den Warenkorb pro Kunde: Produkte hinzufügen, entfernen und anzeigen. Speichert pro Position Produkt-ID, Menge und den Preis beim Hinzufügen. | `POST /api/carts/{customerId}/items`, `DELETE /api/carts/{customerId}/items/{productId}`, `GET /api/carts/{customerId}` | Redis (`cart-db`) | konsumiert `stock-reserved` (Warenkorb leeren) |
+| **cart-service** (Warenkorb) | Hält den Warenkorb pro Kunde: Produkte hinzufügen, entfernen und anzeigen. Speichert pro Position Produkt-ID, Menge und den Preis beim Hinzufügen. Den Preis holt er selbst synchron beim product-service, damit ihn der Client nicht manipulieren kann. | `POST /api/carts/{customerId}/items`, `DELETE /api/carts/{customerId}/items/{productId}`, `GET /api/carts/{customerId}` | Redis (`cart-db`) | konsumiert `stock-reserved` (Warenkorb leeren) |
 | **order-service** (Bestellung) | Legt Bestellungen aus dem Warenkorb an, speichert Positionen und Details und verwaltet den Bestellstatus. | `POST /api/orders`, `GET /api/orders/{id}`, `PUT /api/orders/{id}/status` | PostgreSQL (`order-db`) | produziert `order-created`; konsumiert `stock-reserved`, `stock-rejected` |
 | **customer-service** (Kundenverwaltung) | Verwaltet Kundendaten wie Name, Adresse und Kontakt. Das Konto verweist über die Keycloak-User-ID auf den Login. Passwörter liegen nur in Keycloak. | `GET /api/customers/{id}`, `POST /api/customers`, `PUT /api/customers/{id}` | PostgreSQL (`customer-db`) | – |
 
@@ -93,6 +93,7 @@ flowchart LR
     services -. registrieren sich .-> eu
 
     os -- REST via Eureka<br/>Circuit Breaker --> cs
+    cs -- REST via Eureka<br/>Preis --> ps
 
     ps --- pdb
     cs --- cdb

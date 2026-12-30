@@ -37,7 +37,7 @@ public class CartController {
     @PostMapping("/{customerId}/items")
     @Operation(summary = "Add item", description = "Adds a product to the cart, the quantity is summed up if it already exists")
     public ResponseEntity<CartResponse> addItem(@PathVariable String customerId, @RequestBody AddItemRequest request) {
-        var cart = cartService.addItem(customerId, request.productId(), request.quantity(), request.unitPrice());
+        var cart = cartService.addItem(customerId, request.productId(), request.quantity());
         return ResponseEntity.ok(CartResponse.from(cart));
     }
 

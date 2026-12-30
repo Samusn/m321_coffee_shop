@@ -14,7 +14,7 @@ export function getCart(customerId: string): Promise<Cart> {
 export function addItem(customerId: string, product: Product, quantity: number): Promise<Cart> {
   return request(`/api/carts/${customerId}/items`, {
     method: 'POST',
-    body: JSON.stringify({ productId: product.id, quantity, unitPrice: product.price }),
+    body: JSON.stringify({ productId: product.id, quantity }),
   })
 }
 
